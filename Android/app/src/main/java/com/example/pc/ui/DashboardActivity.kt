@@ -1,0 +1,189 @@
+package com.example.pc.ui
+
+import com.example.pc.*
+import com.example.pc.data.*
+import com.example.pc.network.*
+import com.example.pc.ui.*
+import com.example.pc.ui.widgets.*
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.cardview.widget.CardView
+
+class DashboardActivity : BaseActivity() {
+
+    private lateinit var ipText: TextView
+    private lateinit var cpuSpeedometer: SpeedometerView
+    private lateinit var cpuNameText: TextView
+    private lateinit var cpuDetailText: TextView
+    private lateinit var ramSpeedometer: SpeedometerView
+    private lateinit var ramDetailText: TextView
+    private lateinit var gpuSpeedometer: SpeedometerView
+    private lateinit var gpuNameText: TextView
+    private lateinit var gpuDetailText: TextView
+    private lateinit var netDownText: TextView
+    private lateinit var netUpText: TextView
+    private lateinit var containers: Map<WidgetType, LinearLayout>
+    private lateinit var btnDesigner: Button
+    private lateinit var voiceHelper: VoiceControlHelper
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_dashboard)
+
+        voiceHelper = VoiceControlHelper(this)
+        initViews()
+
+        val ip = intent.getStringExtra("DEVICE_IP") ?: ""
+        if (ip.isNotEmpty()) {
+            ipText.text = "IP: $ip"
+            btnDesigner.setOnClickListener {
+                vibrate()
+                val intent = Intent(this, CustomDashboardActivity::class.java).apply {
+                    putExtra("DEVICE_IP", ip)
+                }
+                startActivity(intent)
+            }
+            findViewById<View>(R.id.btnTouchpad).setOnClickListener {
+                vibrate()
+                val intent = Intent(this, TouchpadActivity::class.java).apply {
+                    putExtra("DEVICE_IP", ip)
+                    putExtra("ORIENTATION_MODE", ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+                }
+                startActivity(intent)
+            }
+            val btnVoiceCard = findViewById<CardView>(R.id.btnVoice)
+            voiceHelper.onListeningStateChanged = { listening ->
+                runOnUiThread {
+                    if (!isActivityAlive()) return@runOnUiThread
+                    val bgColor = if (listening) {
+                        val tv = TypedValue()
+                        if (theme.resolveAttribute(androidx.appcompat.R.attr.colorPrimary, tv, true)) tv.data else Color.parseColor("#BA55D3")
+                    } else {
+                        getColor(R.color.card_bg)
+                    }
+                    btnVoiceCard.setCardBackgroundColor(bgColor)
+                }
+            }
+            btnVoiceCard.setOnClickListener {
+                vibrate()
+                voiceHelper.startListening()
+            }
+        }
+    }
+
+    override fun onVoiceResult(result: VoiceResult) {
+        voiceHelper.onVoiceResult(result)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        voiceHelper.onRequestPermissionsResult(requestCode, grantResults)
+    }
+
+    override fun onDestroy() {
+        voiceHelper.release()
+        super.onDestroy()
+    }
+
+    override fun onStatsUpdated(stats: PCStats) {
+        runOnUiThread {
+            updateUI(stats)
+        }
+    }
+
+    override fun onStatusChanged(isOnline: Boolean) {
+        if (!isOnline) {
+            cpuSpeedometer.setValue(0f)
+            cpuDetailText.text = "--- MHz | --°C"
+            ramSpeedometer.setValue(0f)
+            ramDetailText.text = "- / - GB"
+            gpuSpeedometer.setValue(0f)
+            gpuDetailText.text = "--°C | VRAM: --%"
+            netDownText.text = "↓ 0 KB/s"
+            netUpText.text = "↑ 0 KB/s"
+            containers.values.forEach { (it.getChildAt(0) as? UpdatableWidget)?.setOffline() }
+        }
+    }
+
+    private fun initViews() {
+        val isRussian = getSharedPreferences("PC_STATS_PREFS", Context.MODE_PRIVATE).getString("APP_LANGUAGE", "RU") == "RU"
+        
+        findViewById<TextView>(R.id.dashTitle).text = if (isRussian) "Панель управления" else "Dashboard"
+        
+        ipText = findViewById(R.id.ipText)
+        cpuSpeedometer = findViewById(R.id.cpuSpeedometer)
+        cpuNameText = findViewById(R.id.cpuNameText)
+        cpuDetailText = findViewById(R.id.cpuDetailText)
+        ramSpeedometer = findViewById(R.id.ramSpeedometer)
+        ramDetailText = findViewById(R.id.ramDetailText)
+        gpuSpeedometer = findViewById(R.id.gpuSpeedometer)
+        gpuNameText = findViewById(R.id.gpuNameText)
+        gpuDetailText = findViewById(R.id.gpuDetailText)
+        netDownText = findViewById(R.id.netDownText)
+        netUpText = findViewById(R.id.netUpText)
+        btnDesigner = findViewById(R.id.btnDesigner)
+        btnDesigner.text = if (isRussian) "Конструктор" else "Designer"
+
+        containers = mapOf(
+            WidgetType.AUDIO_MIXER to findViewById(R.id.mixerContainer),
+            WidgetType.STORAGE to findViewById(R.id.disksContainer),
+            WidgetType.COOLING to findViewById(R.id.fansContainer),
+            WidgetType.TOP_PROCESSES to findViewById(R.id.procsContainer)
+        )
+    }
+
+    private fun updateUI(s: PCStats) {
+        val isRussian = getSharedPreferences("PC_STATS_PREFS", Context.MODE_PRIVATE).getString("APP_LANGUAGE", "RU") == "RU"
+        val ip = intent.getStringExtra("DEVICE_IP") ?: ""
+        cpuSpeedometer.setValue(s.cpu.usage.toFloat())
+        cpuNameText.text = s.cpu.name.replace("AMD ", "").replace("Intel(R) Core(TM) ", "").replace("Ryzen ", "R ").trim()
+        cpuDetailText.text = "${s.cpu.freq.toInt()} MHz | ${s.cpu.temp}°C"
+        ramSpeedometer.setValue(s.ram.usage.toFloat())
+        ramDetailText.text = "${s.ram.used} / ${s.ram.total} GB"
+        s.gpu.getOrNull(0)?.let { g ->
+            gpuSpeedometer.setValue(g.load.toFloat())
+            gpuNameText.text = g.name.replace("NVIDIA GeForce ", "").replace("AMD Radeon ", "").trim()
+            gpuDetailText.text = "${g.temp}°C | VRAM: ${g.mem_p}%"
+        }
+        netDownText.text = "↓ ${s.network.down_kbps.toInt()} KB/s"
+        netUpText.text = "↑ ${s.network.up_kbps.toInt()} KB/s"
+
+        updateDynamicWidget(WidgetType.AUDIO_MIXER) { 
+            WidgetFactory.create(
+                config = WidgetConfig(WidgetType.AUDIO_MIXER, 0, 0, 1, 1, deviceIp = ip), 
+                context = this, 
+                onVibrate = { vibrate() },
+                onVolumeChange = ::sendMixerVolume
+            ) 
+        }
+        updateDynamicWidget(WidgetType.STORAGE) { WidgetFactory.create(WidgetConfig(WidgetType.STORAGE, 0, 0, 1, 1, deviceIp = ip), this) }
+        updateDynamicWidget(WidgetType.COOLING) { WidgetFactory.create(WidgetConfig(WidgetType.COOLING, 0, 0, 1, 1, deviceIp = ip), this) }
+        updateDynamicWidget(WidgetType.TOP_PROCESSES) { 
+            WidgetFactory.create(
+                config = WidgetConfig(WidgetType.TOP_PROCESSES, 0, 0, 1, 1, deviceIp = ip),
+                context = this, 
+                onVibrate = { vibrate() },
+                onKill = { pid -> killProcess(pid) }
+            ) 
+        }
+
+        containers.values.forEach { (it.getChildAt(0) as? UpdatableWidget)?.updateData(s) }
+    }
+
+    private fun updateDynamicWidget(type: WidgetType, factory: () -> View) {
+        containers[type]?.let {
+            if (it.childCount == 0) it.addView(factory())
+            it.visibility = View.VISIBLE
+        }
+    }
+}

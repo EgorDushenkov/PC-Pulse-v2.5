@@ -1,0 +1,10 @@
+.gradle/
+.idea/
+build/
+target/
+__pycache__/
+*.pyc
+*.bak*
+local.properties
+*.apk
+*.exe
