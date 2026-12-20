@@ -8,3 +8,4 @@ __pycache__/
 local.properties
 *.apk
 *.exe
+release_out/

@@ -3,6 +3,7 @@ import sys
 import subprocess
 import socket
 import time
+import updater
 
 def show_webview_window():
     import webview
@@ -51,6 +52,10 @@ def main():
         return
 
     is_autostart = any(flag in sys.argv for flag in ("--autostart", "--silent", "--minimized", "-silent", "-minimized"))
+
+    # Check Control Plane / fallback updates & 7-day offline grace period before starting backend
+    if not updater.check_and_handle_updates(is_autostart=is_autostart):
+        return
 
     # Check if backend server is already running on port 49991
     try:

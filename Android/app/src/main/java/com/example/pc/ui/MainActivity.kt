@@ -5,6 +5,7 @@ import com.example.pc.data.*
 import com.example.pc.network.*
 import com.example.pc.ui.*
 import com.example.pc.ui.widgets.*
+import com.example.pc.update.UpdateManager
 
 import android.content.Context
 import android.content.Intent
@@ -48,6 +49,7 @@ class MainActivity : BaseActivity() {
 
     private lateinit var deviceAdapter: DeviceAdapter
     private val devices = mutableListOf<Device>()
+    private lateinit var updateManager: UpdateManager
 
     private val statsReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -151,11 +153,17 @@ class MainActivity : BaseActivity() {
             startActivity(intent)
         }
         updateLabels()
+
+        updateManager = UpdateManager(this)
+        updateManager.checkOnStart()
     }
 
     override fun onResume() {
         super.onResume()
         updateLabels()
+        if (::updateManager.isInitialized) {
+            updateManager.onResume()
+        }
         val prefs = getSharedPreferences("PC_STATS_PREFS", Context.MODE_PRIVATE)
         val savedIpsSet = prefs.getStringSet("DEVICE_IPS", emptySet()) ?: emptySet()
         val toRemove = devices.filter { it.ipAddress !in savedIpsSet || prefs.getString("TOKEN_${it.ipAddress}", null) == null }
@@ -414,6 +422,9 @@ class MainActivity : BaseActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (::updateManager.isInitialized) {
+            updateManager.release()
+        }
         uiScope.cancel()
         try {
             unregisterReceiver(statsReceiver)

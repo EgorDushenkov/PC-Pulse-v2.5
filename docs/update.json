@@ -1,0 +1,40 @@
+{
+  "android": {
+    "platform": "android",
+    "latest_version": "2.6.0",
+    "latest_code": 260,
+    "min_supported_version": "2.6.0",
+    "min_supported_code": 260,
+    "force_update": false,
+    "update_available": false,
+    "download_url": "https://github.com/EgorDushenkov/PC-Pulse-v2.5/releases/download/v2.6.0/PC_Pulse.apk",
+    "changelog": "Автообновление, проверка актуальности версии с 7-дневным офлайн-грейсом и стабильная база v2.6.0.",
+    "notice": "",
+    "grace_days": 7,
+    "flags": {
+      "ads_enabled": false,
+      "paywall_enabled": false,
+      "kill_switch": false,
+      "kill_message": ""
+    }
+  },
+  "windows": {
+    "platform": "windows",
+    "latest_version": "2.6.0",
+    "latest_code": 260,
+    "min_supported_version": "2.6.0",
+    "min_supported_code": 260,
+    "force_update": false,
+    "update_available": false,
+    "download_url": "https://github.com/EgorDushenkov/PC-Pulse-v2.5/releases/download/v2.6.0/PC_Pulse.exe",
+    "changelog": "Автообновление, проверка актуальности версии с 7-дневным офлайн-грейсом и стабильная база v2.6.0.",
+    "notice": "",
+    "grace_days": 7,
+    "flags": {
+      "ads_enabled": false,
+      "paywall_enabled": false,
+      "kill_switch": false,
+      "kill_message": ""
+    }
+  }
+}
